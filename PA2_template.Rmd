@@ -1,0 +1,40 @@
+---
+title: "Reproducible Research - Course Project 2"
+author: "Aishu S"
+date: "2026-12-12"
+output: html_document
+---
+
+## Synopsis
+This report explores the NOAA Storm Database to find which events are most harmful to health and cause greatest economic damage.
+## Data Processing
+```{r setup}
+library(dplyr)
+library(ggplot2)
+url <- "https://d396qusza40orc.cloudfront.net/repdata%2Fdata%2FStormData.csv.bz2"
+if(!file.exists("StormData.csv.bz2")) download.file(url, "StormData.csv.bz2")
+storm <- read.csv("StormData.csv.bz2")
+storm$EVTYPE <- toupper(trimws(storm$EVTYPE))
+## Health Impact
+```{r health}
+health <- storm %>% group_by(EVTYPE) %>%
+  summarise(Fatalities = sum(FATALITIES), Injuries = sum(INJURIES), Total = sum(FATALITIES + INJURIES)) %>%
+  arrange(desc(Total)) %>% head(10)
+print(health)
+ggplot(health, aes(x=reorder(EVTYPE, Total), y=Total)) +
+  geom_bar(stat="identity", fill="red") + coord_flip() +
+  labs(title="Top 10 Events - Harm to Health", x="Event Type", y="Fatalities + Injuries")
+## Economic Impact
+```{r econ}
+storm$PROPDMGEXP <- toupper(storm$PROPDMGEXP)
+storm$CROPDMGEXP <- toupper(storm$CROPDMGEXP)
+exp_map <- function(x){ ifelse(x=="K", 1000, ifelse(x=="M", 1000000, ifelse(x=="B", 1000000000, 1))) }
+storm$PropCost <- storm$PROPDMG * exp_map(storm$PROPDMGEXP)
+storm$CropCost <- storm$CROPDMG * exp_map(storm$CROPDMGEXP)
+econ <- storm %>% group_by(EVTYPE) %>%
+  summarise(TotalCost = sum(PropCost + CropCost)) %>%
+  arrange(desc(TotalCost)) %>% head(10)
+print(econ)
+ggplot(econ, aes(x=reorder(EVTYPE, TotalCost), y=TotalCost/1e9)) +
+  geom_bar(stat="identity", fill="steelblue") + coord_flip() +
+  labs(title="Top 10 Events - Economic Damage", x="Event Type", y="Total Damage (Billion USD)")
